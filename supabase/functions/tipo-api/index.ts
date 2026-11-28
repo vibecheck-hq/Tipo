@@ -111,9 +111,9 @@ async function createTipoCheckout(req: Request, body: RequestPayload): Promise<R
     safeReturn = rawReturn;
   }
 
+  // Omitting payment_method_types enables Stripe Dashboard dynamic payment methods (Apple Pay, Google Pay, Link, Card)
   const params = new URLSearchParams({
     mode: "payment",
-    "payment_method_types[0]": "card",
     "line_items[0][price_data][currency]": "gbp",
     "line_items[0][price_data][unit_amount]": "99",
     "line_items[0][price_data][product_data][name]": "Tipo Pro Cloud Pass",
@@ -442,11 +442,14 @@ Deno.serve(async (req: Request) => {
 
   if (req.method === "GET") {
     const requireGate = (Deno.env.get("REQUIRE_PAID_GATE") || "true").toLowerCase() !== "false";
+    const geminiReady = Boolean((Deno.env.get("GEMINI_API_KEY") || Deno.env.get("GOOGLE_API_KEY") || "").trim());
     return jsonResponse(req, {
       status: "ok",
       function: "tipo-api",
       billing_gate: requireGate ? "enforced" : "open_rd",
       checkout: "ready",
+      dynamic_payment_methods: true,
+      gemini_key_configured: geminiReady,
       timestamp: new Date().toISOString(),
     });
   }
