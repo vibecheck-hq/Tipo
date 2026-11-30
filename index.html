@@ -324,9 +324,9 @@ textarea:focus, select:focus, input[type="text"]:focus {
 
 .game-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
 .game-badge { display: inline-block; font-size: 11px; font-weight: 800; color: #be185d; background: #fce7f3; padding: 4px 10px; border-radius: 999px; margin-bottom: 6px; }
-.timer-ring-wrap { position: relative; width: 56px; height: 56px; flex-shrink: 0; }
-.timer-ring-wrap svg { transform: rotate(-90deg); width: 56px; height: 56px; }
-.timer-ring-text { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; font-weight: 800; color: #5b21b6; }
+.timer-ring-wrap { position: relative; width: 72px; height: 72px; flex-shrink: 0; }
+.timer-ring-wrap svg { transform: rotate(-90deg); width: 72px; height: 72px; }
+.timer-ring-text { position: absolute; inset: 0; display: grid; place-items: center; font-size: 14px; font-weight: 850; color: #5b21b6; }
 
 .game-stage {
   min-height: 220px;
@@ -441,12 +441,25 @@ textarea:focus, select:focus, input[type="text"]:focus {
   margin-bottom: 8px;
 }
 
+.benchmark-pill {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 800;
+  color: #4c1d95;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #ddd6fe;
+  border-radius: 12px;
+  padding: 7px 11px;
+  margin: 0 0 10px;
+}
+
 .cloud-note { margin-top: 12px; padding: 12px 14px; border-radius: 14px; background: #ffffff; border: 1px solid #fbcfe8; font-size: 13px; color: var(--text); }
 .unlocked-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 @media (max-width: 640px) { .unlocked-grid { grid-template-columns: 1fr; } }
 
 .mini-reveal { background: rgba(255, 255, 255, 0.88); border: 1px solid var(--border); border-radius: 16px; padding: 14px; font-size: 13px; }
 .mini-reveal h4 { margin: 0 0 6px; font-size: 14px; font-weight: 800; color: #3b0764; }
+.mini-bench { font-size: 11.5px; font-weight: 750; color: #5b21b6; margin: 0 0 6px; }
 
 .paper-preview-wrap {
   width: 100%;
@@ -720,8 +733,8 @@ textarea:focus, select:focus, input[type="text"]:focus {
         </div>
         <div class="timer-ring-wrap">
           <svg viewBox="0 0 60 60">
-            <circle cx="30" cy="30" r="25" fill="none" stroke="#ede9fe" stroke-width="5" />
-            <circle id="timerCircle" cx="30" cy="30" r="25" fill="none" stroke="#8b5cf6" stroke-width="5" stroke-linecap="round" stroke-dasharray="157.08" stroke-dashoffset="0" />
+            <circle cx="30" cy="30" r="25" fill="none" stroke="#ede9fe" stroke-width="5.5" />
+            <circle id="timerCircle" cx="30" cy="30" r="25" fill="none" stroke="#8b5cf6" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="157.08" stroke-dashoffset="0" />
           </svg>
           <div id="timerText" class="timer-ring-text">Ready</div>
         </div>
@@ -1109,6 +1122,35 @@ function renderDeepReadoutUI() {
   container.classList.remove("hidden");
 }
 
+function saveAppState() {
+  try {
+    const payload = {
+      keys: state.keys,
+      backspaces: state.backspaces,
+      ikiList: state.ikiList.slice(-80),
+      dwellList: state.dwellList.slice(-80),
+      dropdownTimes: state.dropdownTimes.slice(-20),
+      profile: state.profile,
+      warmupText: document.getElementById("warmupInput")?.value || "",
+      paperText: document.getElementById("paperText")?.value || "",
+      reveals: state.reveals,
+      scores: state.scores,
+      paperCV: state.paperCV,
+      paperCloud: state.paperCloud,
+      paperRevealSummary: state.paperRevealSummary,
+      activeTab: state.activeTab
+    };
+    localStorage.setItem(STORAGE_STATE_KEY, JSON.stringify(payload));
+  } catch {}
+}
+
+function savePaperImage(base64) {
+  try {
+    if (base64) localStorage.setItem(STORAGE_PAPER_IMG_KEY, base64);
+    else localStorage.removeItem(STORAGE_PAPER_IMG_KEY);
+  } catch {}
+}
+
 function round(n, d = 2) { const p = 10 ** d; return Math.round(n * p) / p; }
 function clamp(n, min, max) { return Math.max(min, Math.min(max, n)); }
 function mean(arr) { return arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0; }
@@ -1352,14 +1394,16 @@ function syncProfile() {
   pill.className = count === 7 ? "chip mint" : "chip gold";
 }
 
+window.addEventListener("pagehide", saveAppState);
 window.addEventListener("pageshow", () => {
   syncProfile();
   updateLiveMetricsUI();
   updatePassUI();
 });
 
-function switchTab(name) {
+function switchTab(name, specificGame = null) {
   cleanupActiveGame();
+  state.activeTab = name;
   document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
   document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === "tab-" + name));
   if (name === "games" && !currentGameId) loadGame(GAME_ORDER[0]);
@@ -1428,6 +1472,7 @@ function saveReveal(gameId, data) {
   box.innerHTML = `
     <div class="reveal-tag">Measured Reveal</div>
     <h2 style="margin-bottom:8px;">${data.headline}</h2>
+    ${data.benchmark ? `<div class="benchmark-pill">${data.benchmark}</div>` : ""}
     <p style="margin:0 0 12px; font-size:14px;">${data.body}</p>
     <div class="btn-row">
       <button class="btn btn-primary" type="button" onclick="shuffleGame()">Next Random Game</button>
@@ -1443,11 +1488,13 @@ function renderUnlockedGrid() {
   const entries = Object.values(state.reveals);
   const sec = document.getElementById("unlockedSection");
   const grid = document.getElementById("unlockedGrid");
+  document.getElementById("completedCounter").textContent = `Completed: ${entries.length} / 6`;
   if (!entries.length) { sec.classList.add("hidden"); return; }
   sec.classList.remove("hidden");
   grid.innerHTML = entries.map(r => `
     <div class="mini-reveal">
       <h4>${r.headline}</h4>
+      ${r.benchmark ? `<div class="mini-bench">${r.benchmark}</div>` : ""}
       <p style="margin:0; color:var(--muted);">${r.body}</p>
     </div>
   `).join("");
@@ -1510,6 +1557,8 @@ function initTimeMirage(stage) {
     const queueFeel = clamp(10 * clockRatio, 1.5, 28);
     const err = Math.abs(heldSec - 4.0);
     state.scores.time = Math.round(clamp(100 - err * 24, 22, 99));
+    const topPct = clamp(Math.round(3 + err * 52), 1, 95);
+    const benchmark = `Estimated Top ${topPct}% · Global average misses 4.00s by ~0.58s`;
 
     let headline, body;
     if (heldSec > 4.4) {
@@ -1522,7 +1571,7 @@ function initTimeMirage(stage) {
       headline = `Atomic-Clock Timekeeper (Only ${(err * 1000).toFixed(0)} ms Off!)`;
       body = `You released at ${heldSec.toFixed(2)} seconds — remarkably close to a true 4.00s span. Your internal sense of timing stays dialed in with rare precision.`;
     }
-    saveReveal("mirage", { headline, body });
+    saveReveal("mirage", { headline, body, benchmark });
   }
 
   const onCtx = e => e.preventDefault();
@@ -1589,6 +1638,8 @@ function initBiasRibbon(stage) {
     const absSkew = Math.abs(avgSkew);
     stage.innerHTML = `<div style="font-weight:800; color:#5b21b6;">Spatial check complete!</div>`;
     state.scores.spatial = Math.round(clamp(100 - absSkew * 12, 30, 99));
+    const topPct = clamp(Math.round(4 + absSkew * 14), 1, 95);
+    const benchmark = `Estimated Top ${topPct}% · Average visual midpoint skew is ~3.2%`;
 
     let headline, body;
     if (absSkew <= 1.2) {
@@ -1601,7 +1652,7 @@ function initBiasRibbon(stage) {
       headline = `Rightward Action Scanner (${absSkew.toFixed(1)}% Right Pull)`;
       body = `Your midpoints leaned slightly to the right of dead center — a classic signature of someone who scans fast toward outcomes, next steps, and the action side of any layout.`;
     }
-    saveReveal("ribbon", { headline, body });
+    saveReveal("ribbon", { headline, body, benchmark });
   }
   renderBar();
 }
@@ -1655,12 +1706,15 @@ function initReflexGame(stage) {
     const meters70 = (meanRt / 1000) * 31.2928;
     const feet70 = meters70 * 3.28084;
     state.scores.reflex = Math.round(clamp(115 - (meanRt - 180) * 0.16 - noGoFails * 8, 25, 99));
+    const fasterPct = clamp(Math.round(50 + (315 - meanRt) * 0.35 - noGoFails * 7), 5, 99);
+    const benchmark = `Faster than ~${fasterPct}% of UK & global players · Average: ~315 ms (9.9 m at 70 mph)`;
 
     const archetype = meanRt < 260 ? "Hair-Trigger Interceptor" : meanRt < 370 ? "Balanced Tactical Reflex" : "Calm Precision Verifier";
     const heightLine = axonDeltaMs === 0 ? "" : ` Even accounting for your height (${heightCm} cm), your signal travelled clean and fast.`;
     saveReveal("reflex", {
       headline: `At 70 mph, You React in Just ${meters70.toFixed(1)} m (${Math.round(feet70)} ft)!`,
-      body: `You locked in a ${meanRt} ms response speed as a ${archetype}, with ${noGoSaves} clean freeze saves.${heightLine}`
+      body: `You locked in a ${meanRt} ms response speed as a ${archetype}, with ${noGoSaves} clean freeze saves.${heightLine}`,
+      benchmark
     });
   }
 
@@ -1708,10 +1762,13 @@ function initMetronome(stage) {
     const bpm = Math.round(60000 / avgIti);
     const cv = intervals.length >= 2 ? (stdDev(intervals) / avgIti) * 100 : 6.0;
     state.scores.motor = Math.round(clamp(96 - cv * 2.2, 35, 98));
+    const steadyPct = clamp(Math.round(50 + (6.8 - cv) * 8), 8, 99);
+    const benchmark = `Steadier than ~${steadyPct}% of players · Global spontaneous average: ~108 BPM (6.8% drift)`;
     stage.innerHTML = `<div style="font-weight:800; color:#5b21b6;">Beat captured!</div>`;
     saveReveal("metronome", {
       headline: `Your Hidden Internal Tempo is ${bpm} BPM`,
-      body: `Without any music playing, your natural rhythm settled straight onto ${bpm} beats per minute — meaning your brain drops into effortless flow with ${Math.max(60, bpm - 10)}-${bpm + 10} BPM tracks, holding steady with only ${cv.toFixed(1)}% drift.`
+      body: `Without any music playing, your natural rhythm settled straight onto ${bpm} beats per minute — meaning your brain drops into effortless flow with ${Math.max(60, bpm - 10)}-${bpm + 10} BPM tracks, holding steady with only ${cv.toFixed(1)}% drift.`,
+      benchmark
     });
   }
 
@@ -1779,12 +1836,14 @@ function initStroop(stage) {
     const iMean = incongRT.length ? mean(incongRT) : cMean + 75;
     const delta = Math.round(clamp(iMean - cMean, -150, 900));
     state.scores.stroop = Math.round(clamp(acc * 0.75 + clamp(25 - Math.max(0, delta) * 0.08, 0, 25), 25, 99));
+    const topPct = clamp(100 - state.scores.stroop, 1, 95);
+    const benchmark = `Estimated Top ${topPct}% · Average clash filter: ~88% accuracy (~115 ms lag)`;
     stage.innerHTML = `<div style="font-weight:800; color:#5b21b6;">${correct}/${total} correct (${acc}%)</div>`;
     const headline = delta <= 90 ? `Razor-Sharp Focus Filter (${acc}% Accuracy!)` : `Hyper-Speed Reader (${acc}% Accuracy!)`;
     const body = delta <= 90
       ? `You stayed calm under clashing cues and hit ${acc}% accuracy across ${total} rapid rounds — effortlessly tuning out distractions when the pressure is on.`
       : `Your reading brain locks onto words almost instantaneously, while still pulling off ${acc}% accuracy across ${total} rapid-fire clashes.`;
-    saveReveal("stroop", { headline, body });
+    saveReveal("stroop", { headline, body, benchmark });
   }
   nextTrial();
 }
@@ -1864,6 +1923,8 @@ function initMicroScribe(stage) {
     const thinkSec = focusTs && firstKeyTs ? Math.max(0.15, (firstKeyTs - focusTs) / 1000) : 0.8;
     const editRate = localKeys ? round((localEdits / localKeys) * 100, 1) : 0;
     state.scores.syntax = Math.round(clamp(syn.cmtePrecision * 85 + (100 - editRate) * 0.15, 30, 99));
+    const topPct = clamp(100 - state.scores.syntax, 1, 95);
+    const benchmark = `Estimated Top ${topPct}% · Typical quick-write edit rate is ~9.5%`;
     status.textContent = `Captured ${syn.words} words!`;
     const isPreEditor = editRate < 6.5 || thinkSec > 1.8;
     const headline = isPreEditor
@@ -1872,7 +1933,7 @@ function initMicroScribe(stage) {
     const body = isPreEditor
       ? `You paused ${thinkSec.toFixed(1)}s to shape the idea cleanly in your head, then delivered it with barely any backtracking (${editRate}% edits). You naturally prefer getting the wording right on the first pass.`
       : `You jumped straight in after ${thinkSec.toFixed(1)}s and shaped your phrasing live on the fly — the classic signature of someone who thinks fastest while actively creating.`;
-    saveReveal("scribe", { headline, body });
+    saveReveal("scribe", { headline, body, benchmark });
   }
 }
 
@@ -2001,7 +2062,7 @@ async function runDemoPaper() {
   img.src = c.toDataURL("image/jpeg", 0.92);
 }
 
-function segmentAxis(counts, start, end, minInk, maxInk) {
+function segmentAxis(counts, start, end, minInk, maxInk, minBandSpan = 10) {
   const bands = [];
   let inBand = false, bStart = 0, gap = 0;
   for (let i = start; i < end; i++) {
@@ -2013,14 +2074,37 @@ function segmentAxis(counts, start, end, minInk, maxInk) {
       gap++;
       if (gap > 4) {
         const bEnd = i - gap;
-        if (bEnd - bStart >= 10) bands.push({ a0: bStart, a1: bEnd });
+        if (bEnd - bStart >= minBandSpan) bands.push({ a0: bStart, a1: bEnd });
         inBand = false;
         gap = 0;
       }
     }
   }
-  if (inBand && (end - bStart) >= 10) bands.push({ a0: bStart, a1: end - 1 });
+  if (inBand && (end - bStart) >= minBandSpan) bands.push({ a0: bStart, a1: end - 1 });
   return bands;
+}
+
+function drawPeakFocusOverlay(ctx, w, h, peak) {
+  if (!peak) return;
+  const padX = 8, padY = 6;
+  const bx = Math.max(4, peak.minX - padX);
+  const by = Math.max(4, peak.y0 - padY);
+  const bw = Math.min(w - bx - 4, (peak.maxX - peak.minX) + padX * 2);
+  const bh = Math.min(h - by - 4, (peak.y1 - peak.y0) + padY * 2);
+  ctx.strokeStyle = "#ec4899";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(bx, by, bw, bh);
+  ctx.fillStyle = "rgba(236, 72, 153, 0.12)";
+  ctx.fillRect(bx, by, bw, bh);
+
+  const tag = `PEAK FOCUS · LINE ${peak.idx}`;
+  ctx.font = "bold 12px sans-serif";
+  const tw = ctx.measureText(tag).width + 14;
+  const ty = by > 24 ? by - 22 : by + bh + 4;
+  ctx.fillStyle = "#ec4899";
+  ctx.fillRect(bx, ty, tw, 20);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(tag, bx + 7, ty + 14);
 }
 
 function processHandwritingImage(img, mime = "image/jpeg", isPhoto = true) {
@@ -2036,6 +2120,7 @@ function processHandwritingImage(img, mime = "image/jpeg", isPhoto = true) {
 
   state.paperMime = "image/jpeg";
   state.paperImageBase64 = canvas.toDataURL("image/jpeg", 0.84).replace(/^data:[^;]+;base64,/, "");
+  savePaperImage(state.paperImageBase64);
 
   const imgData = ctx.getImageData(0, 0, w, h);
   const d = imgData.data;
@@ -2077,7 +2162,8 @@ function processHandwritingImage(img, mime = "image/jpeg", isPhoto = true) {
     }
   }
 
-  const marginRatio = isPhoto ? 0.10 : 0.02;
+  // Wider crop on real photos trims spiral notebook wires and page shadows
+  const marginRatio = isPhoto ? 0.12 : 0.02;
   const xMin = Math.max(2, Math.floor(w * marginRatio));
   const xMax = Math.min(w - 2, Math.floor(w * (1 - marginRatio)));
   const yMin = Math.max(2, Math.floor(h * marginRatio));
@@ -2104,8 +2190,8 @@ function processHandwritingImage(img, mime = "image/jpeg", isPhoto = true) {
       const idx = y * w + x;
       const g = gray[idx];
       const isPaper = isPhoto ? localMean > 80 : localMean > 50;
-      const contrastDelta = isPhoto ? 34 : 28;
-      if (isPaper && (localMean - g) > contrastDelta && g < 185) {
+      const contrastDelta = isPhoto ? 36 : 28;
+      if (isPaper && (localMean - g) > contrastDelta && g < 180) {
         inkMask[idx] = 1;
         rowCounts[y]++;
         colCounts[x]++;
@@ -2136,8 +2222,11 @@ function processHandwritingImage(img, mime = "image/jpeg", isPhoto = true) {
   if (slantDeg > 45) slantDeg -= 90;
   if (slantDeg < -45) slantDeg += 90;
 
-  const hBands = segmentAxis(rowCounts, yMin, yMax, Math.max(4, Math.floor(innerW * 0.015)), Math.floor(innerW * 0.55));
-  const vBands = segmentAxis(colCounts, xMin, xMax, Math.max(4, Math.floor(innerH * 0.015)), Math.floor(innerH * 0.55));
+  const maxRowCap = isPhoto ? Math.floor(innerW * 0.42) : Math.floor(innerW * 0.55);
+  const maxColCap = isPhoto ? Math.floor(innerH * 0.42) : Math.floor(innerH * 0.55);
+  const minBandSpan = isPhoto ? 12 : 10;
+  const hBands = segmentAxis(rowCounts, yMin, yMax, Math.max(4, Math.floor(innerW * 0.018)), maxRowCap, minBandSpan);
+  const vBands = segmentAxis(colCounts, xMin, xMax, Math.max(4, Math.floor(innerH * 0.018)), maxColCap, minBandSpan);
   const useVertical = isPhoto && vBands.length > hBands.length && vBands.length >= 2;
   const chosenBands = useVertical ? vBands : hBands;
 
@@ -2169,14 +2258,17 @@ function processHandwritingImage(img, mime = "image/jpeg", isPhoto = true) {
         cnt++;
       }
     }
-    const bandDensity = cnt / Math.max(1, (maxY - minY + 1) * (maxX - minX + 1));
-    if (cnt < 25 || maxX <= minX || (maxY - minY) < 12 || (isPhoto && bandDensity > 0.55)) return;
+    const spanH = maxY - minY;
+    const spanW = maxX - minX;
+    const bandDensity = cnt / Math.max(1, (spanH + 1) * (spanW + 1));
+    const minCnt = isPhoto ? 35 : 25;
+    const minSpan = isPhoto ? 14 : 12;
+    if (cnt < minCnt || maxX <= minX || spanH < minSpan || (isPhoto && bandDensity > 0.50)) return;
     const meanDark = sumDark / cnt;
     const darkVar = Math.max(0, (sumDarkSq / cnt) - meanDark ** 2);
     const den = cnt * sxx - sx * sx;
     const slope = Math.abs(den) > 1e-6 ? (cnt * sxy - sx * sy) / den : 0;
-    const density = cnt / Math.max(1, (maxY - minY + 1) * (maxX - minX + 1));
-    const focusScore = meanDark * 0.55 + Math.sqrt(darkVar) * 0.9 + density * 90;
+    const focusScore = meanDark * 0.55 + Math.sqrt(darkVar) * 0.9 + bandDensity * 90;
     const item = {
       idx: lineStats.length + 1,
       y0: minY, y1: maxY, minX, maxX,
@@ -2199,27 +2291,7 @@ function processHandwritingImage(img, mime = "image/jpeg", isPhoto = true) {
   const inkCoverage = round(inkPixels / innerArea, 4);
   const peak = lineStats[peakLineIdx];
 
-  if (peak) {
-    const padX = 8, padY = 6;
-    const bx = Math.max(4, peak.minX - padX);
-    const by = Math.max(4, peak.y0 - padY);
-    const bw = Math.min(w - bx - 4, (peak.maxX - peak.minX) + padX * 2);
-    const bh = Math.min(h - by - 4, (peak.y1 - peak.y0) + padY * 2);
-    ctx.strokeStyle = "#ec4899";
-    ctx.lineWidth = 3;
-    ctx.strokeRect(bx, by, bw, bh);
-    ctx.fillStyle = "rgba(236, 72, 153, 0.12)";
-    ctx.fillRect(bx, by, bw, bh);
-
-    const tag = `PEAK FOCUS · LINE ${peak.idx}`;
-    ctx.font = "bold 12px sans-serif";
-    const tw = ctx.measureText(tag).width + 14;
-    const ty = by > 24 ? by - 22 : by + bh + 4;
-    ctx.fillStyle = "#ec4899";
-    ctx.fillRect(bx, ty, tw, 20);
-    ctx.fillStyle = "#ffffff";
-    ctx.fillText(tag, bx + 7, ty + 14);
-  }
+  drawPeakFocusOverlay(ctx, w, h, peak);
 
   document.getElementById("paperPlaceholder").style.display = "none";
   canvas.style.display = "inline-block";
@@ -2303,6 +2375,7 @@ function renderPaperReveal() {
 
 document.getElementById("paperText").addEventListener("input", () => {
   if (state.paperCV) renderPaperReveal();
+  else saveAppState();
 });
 
 async function runCloudPaperRead() {
@@ -2523,6 +2596,7 @@ function renderReadout() {
     revBox.innerHTML = revs.map(r => `
       <div class="mini-reveal">
         <h4>${r.headline}</h4>
+        ${r.benchmark ? `<div class="mini-bench">${r.benchmark}</div>` : ""}
         <p style="margin:0; color:var(--muted);">${r.body}</p>
       </div>
     `).join("");
@@ -2531,10 +2605,11 @@ function renderReadout() {
 
 function shareChallenge() {
   const firstRev = Object.values(state.reveals)[0];
-  const url = window.location.href.split("?")[0];
+  const baseUrl = window.location.origin + window.location.pathname;
   const text = firstRev
-    ? `I just got "${firstRev.headline}" on Tipo. Bet you can't hit 4.00 seconds without counting — try it free:`
+    ? `I just got "${firstRev.headline}" (${firstRev.benchmark || "Tipo"}) — bet you can't beat it. Try Tipo free:`
     : `Bet you can't hold the button for exactly 4.00 seconds without counting. Try Tipo free in your browser:`;
+  const url = firstRev ? baseUrl + "#games" : baseUrl + "?game=mirage";
   if (navigator.share) {
     navigator.share({ title: "Tipo 4-Second Brain Challenge", text, url }).catch(() => {});
   } else if (navigator.clipboard) {
@@ -2546,6 +2621,7 @@ function shareChallenge() {
 
 function copyFullReadout() {
   const brac = computeCfxBrac();
+  const baseUrl = window.location.origin + window.location.pathname;
   const lines = [
     "Tipo — Full Mind & Motor Readout",
     `Mental Load Index: ${brac.score}/100 | Cycle: ${brac.phasePct}%`,
@@ -2577,6 +2653,7 @@ async function startStripeCheckout(returnTab = "readout") {
   if (statusEl) statusEl.textContent = "Opening secure 99p checkout...";
 
   try {
+    const cleanReturnUrl = window.location.origin + window.location.pathname;
     const res = await fetch(CONFIG.CHECKOUT_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
