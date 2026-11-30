@@ -2,14 +2,22 @@
 // Tipo — Pastel Mind & Paper Decoder Cloud Edge Function (Deno 2 / Supabase)
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
-const PER_MODEL_TIMEOUT_MS = 14_000;
+const PER_MODEL_TIMEOUT_MS = 16_000;
 const RETRY_503_BASE_MS = 700;
 const MAX_REQUEST_BYTES = 6_500_000;
 const RATE_LIMIT_WINDOW_MS = 60_000;
-const RATE_LIMIT_MAX_REQ = 20;
+const RATE_LIMIT_MAX_REQ = 25;
 const MAX_IMAGE_BASE64_CHARS = 5_600_000;
 const ALLOWED_IMAGE_MIMES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const PASS_CREDITS = 50;
+
+const GEMINI_MODELS = [
+  "gemini-3.8-flash",
+  "gemini-3.6-flash",
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemini-2.5-flash-lite",
+];
 
 const STATIC_ALLOWED_ORIGINS = new Set([
   "https://vibecheck-hq.github.io",
@@ -87,17 +95,28 @@ interface HandwritingImageInput {
 }
 
 interface RequestPayload {
-  mode?: "single" | "handwriting" | "create_checkout";
+  mode?: "single" | "handwriting" | "create_checkout" | "verify_pass" | "readout";
   text?: string;
   sessionId?: string;
   returnUrl?: string;
+  returnTab?: string;
   app?: string;
   handwritingImage?: HandwritingImageInput | null;
   localCv?: Record<string, unknown> | null;
+  readoutPayload?: Record<string, unknown> | null;
   runLlm?: boolean;
 }
 
 const memoryCredits = new Map<string, number>();
+
+function getAdminClient() {
+  const supabaseUrl = (Deno.env.get("SUPABASE_URL") || "").trim();
+  const serviceRoleKey = (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "").trim();
+  if (!supabaseUrl || !serviceRoleKey) return null;
+  return createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
 
 async function createTipoCheckout(req: Request, body: RequestPayload): Promise<Response> {
   const stripeKey = (Deno.env.get("STRIPE_SECRET_KEY") || "").trim();
@@ -111,16 +130,18 @@ async function createTipoCheckout(req: Request, body: RequestPayload): Promise<R
     safeReturn = rawReturn;
   }
 
+  const returnTab = body.returnTab === "paper" ? "paper" : "readout";
+
   const params = new URLSearchParams({
     mode: "payment",
     "payment_method_types[0]": "card",
     "line_items[0][price_data][currency]": "gbp",
     "line_items[0][price_data][unit_amount]": "99",
     "line_items[0][price_data][product_data][name]": "Tipo Pro Cloud Pass",
-    "line_items[0][price_data][product_data][description]": "50 Deep Cloud AI handwriting & subtext reads for Tipo",
+    "line_items[0][price_data][product_data][description]": "50 Deep Cloud AI mind & handwriting reads for Tipo",
     "line_items[0][quantity]": "1",
-    success_url: `${safeReturn}?session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${safeReturn}?cancelled=1`,
+    success_url: `${safeReturn}?session_id={CHECKOUT_SESSION_ID}&tab=${returnTab}`,
+    cancel_url: `${safeReturn}?cancelled=1&tab=${returnTab}`,
     "metadata[app]": "tipo",
     "metadata[pack]": "tipo_cloud_pass_99p",
     "metadata[credits]": String(PASS_CREDITS),
@@ -145,12 +166,8 @@ async function createTipoCheckout(req: Request, body: RequestPayload): Promise<R
   }
 
   try {
-    const supabaseUrl = (Deno.env.get("SUPABASE_URL") || "").trim();
-    const serviceRoleKey = (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "").trim();
-    if (supabaseUrl && serviceRoleKey && stripeData.id) {
-      const admin = createClient(supabaseUrl, serviceRoleKey, {
-        auth: { persistSession: false, autoRefreshToken: false },
-      });
+    const admin = getAdminClient();
+    if (admin && stripeData.id) {
       await admin.from("decodes").insert({
         stripe_session_id: stripeData.id,
         status: "pending",
@@ -181,6 +198,65 @@ async function verifyStripeSessionLive(sessionId: string): Promise<boolean> {
   }
 }
 
+async function verifyPassOnly(req: Request, body: RequestPayload): Promise<Response> {
+  const sessionId = (body.sessionId || req.headers.get("x-decode-session") || "").trim();
+  if (!sessionId || !/^[A-Za-z0-9_-]{8,128}$/.test(sessionId)) {
+    return jsonResponse(req, { authorized: false, credits_remaining: 0 }, 200);
+  }
+
+  const admin = getAdminClient();
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionId);
+
+  let row: { id: string; status: string; credits_remaining: number | null; credits_used: number | null } | null = null;
+  if (admin) {
+    try {
+      const query = admin.from("decodes").select("id, status, credits_remaining, credits_used");
+      const { data } = await (
+        isUuid ? query.eq("id", sessionId) : query.eq("stripe_session_id", sessionId)
+      ).maybeSingle();
+      row = data;
+    } catch {
+      row = null;
+    }
+  }
+
+  if (row && row.status === "paid") {
+    const remaining = typeof row.credits_remaining === "number" ? row.credits_remaining : PASS_CREDITS;
+    return jsonResponse(req, { authorized: remaining > 0, credits_remaining: remaining }, 200);
+  }
+
+  const paidOnStripe = await verifyStripeSessionLive(sessionId);
+  if (!paidOnStripe) {
+    return jsonResponse(req, { authorized: false, credits_remaining: 0 }, 200);
+  }
+
+  if (admin) {
+    try {
+      if (row) {
+        await admin
+          .from("decodes")
+          .update({ status: "paid", credits_remaining: PASS_CREDITS, credits_used: 0 })
+          .eq("id", row.id);
+      } else {
+        await admin.from("decodes").insert({
+          stripe_session_id: sessionId,
+          status: "paid",
+          credits_remaining: PASS_CREDITS,
+          credits_used: 0,
+        });
+      }
+    } catch {
+      // Fall back to memory map
+    }
+  }
+
+  if (!memoryCredits.has(sessionId)) {
+    memoryCredits.set(sessionId, PASS_CREDITS);
+  }
+
+  return jsonResponse(req, { authorized: true, credits_remaining: memoryCredits.get(sessionId) ?? PASS_CREDITS }, 200);
+}
+
 async function verifyAccessGate(req: Request, body: RequestPayload, needsLlm: boolean) {
   const requireGate = (Deno.env.get("REQUIRE_PAID_GATE") || "true").toLowerCase() !== "false";
   if (!requireGate || !needsLlm) {
@@ -203,14 +279,7 @@ async function verifyAccessGate(req: Request, body: RequestPayload, needsLlm: bo
     };
   }
 
-  const supabaseUrl = (Deno.env.get("SUPABASE_URL") || "").trim();
-  const serviceRoleKey = (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "").trim();
-  const admin = supabaseUrl && serviceRoleKey
-    ? createClient(supabaseUrl, serviceRoleKey, {
-        auth: { persistSession: false, autoRefreshToken: false },
-      })
-    : null;
-
+  const admin = getAdminClient();
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionId);
 
   let row: { id: string; status: string; credits_remaining: number | null; credits_used: number | null } | null = null;
@@ -331,63 +400,25 @@ async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: numbe
   }
 }
 
-async function runGeminiPaperRead(
-  text: string,
-  syntax: ReturnType<typeof scoreSyntax>,
-  img: HandwritingImageInput | null,
-  localCv: Record<string, unknown> | null,
+async function callGeminiJson(
+  systemPrompt: string,
+  parts: Array<Record<string, unknown>>,
   headerKey: string | null,
 ) {
   const allowByok = (Deno.env.get("REQUIRE_PAID_GATE") || "true").toLowerCase() === "false";
   const apiKey = (Deno.env.get("GEMINI_API_KEY") || Deno.env.get("GOOGLE_API_KEY") || (allowByok ? headerKey : "") || "").trim();
 
   if (!apiKey) {
-    return {
-      executive_read: "Deterministic Local Mode: Stage 1 syntax and client-side CV ink metrics computed without cloud LLM key.",
-      handwriting_transcription: "",
-      aligned_observations: [],
-      llm_model: "deterministic-fallback",
-      llm_status: "missing_GEMINI_API_KEY_secret",
-    };
+    return { ok: false as const, error: "missing_GEMINI_API_KEY_secret" };
   }
-
-  const systemPrompt = `You are the cloud analysis engine for Tipo (Pastel Mind & Paper Decoder).
-Receive optional handwritten paper image, client-side CV ink metrics (Otsu threshold, Sobel slant, baseline slope, margin drift, peak focus line), and text syntax metrics.
-Rules:
-1) If a handwriting image is attached, transcribe all legible handwritten text accurately into "handwriting_transcription" (preserve line breaks; mark illegible words [?]).
-2) Give a sharp, grounded, entertaining 2-3 sentence "executive_read" tying observable wording + visual ink features (slant, spacing, baseline, cross-outs, peak-focus line) to cognitive style & subtext.
-3) Never claim unproven demographics (age, siblings, profession) as fact. Keep every observation anchored to observable cues.
-Return ONLY valid JSON:
-{
-  "executive_read": "2-3 crisp grounded sentences.",
-  "handwriting_transcription": "Exact transcription or empty string.",
-  "aligned_observations": [
-    { "title": "3-5 word label", "finding": "Specific grounded observation." }
-  ]
-}`;
-
-  const parts: Array<Record<string, unknown>> = [
-    { text: JSON.stringify({ raw_text: text, stage1_syntax: syntax, local_cv: localCv }) },
-  ];
-  if (img) {
-    parts.push({ inlineData: { mimeType: img.mimeType, data: img.base64 } });
-  }
-
-  const models = [
-    "gemini-3.8-flash",
-    "gemini-3.6-flash",
-    "gemini-3.5-flash-lite",
-    "gemini-3.1-flash-lite",
-    "gemini-2.5-flash-lite",
-  ];
 
   const errors: string[] = [];
-  for (const model of models) {
+  for (const model of GEMINI_MODELS) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const reqBody = JSON.stringify({
       systemInstruction: { parts: [{ text: systemPrompt }] },
       contents: [{ role: "user", parts }],
-      generationConfig: { responseMimeType: "application/json" },
+      generationConfig: { responseMimeType: "application/json", temperature: 0.55 },
     });
 
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -412,13 +443,7 @@ Return ONLY valid JSON:
           break;
         }
         const parsed = JSON.parse(stripJsonFences(rawJsonText));
-        return {
-          executive_read: String(parsed.executive_read || ""),
-          handwriting_transcription: String(parsed.handwriting_transcription || ""),
-          aligned_observations: Array.isArray(parsed.aligned_observations) ? parsed.aligned_observations : [],
-          llm_model: model,
-          llm_status: "live_gemini_ok",
-        };
+        return { ok: true as const, model, parsed };
       } catch (err) {
         errors.push(`${model}: ${err instanceof Error ? err.message : String(err)}`);
         break;
@@ -426,12 +451,104 @@ Return ONLY valid JSON:
     }
   }
 
+  return { ok: false as const, error: errors.slice(0, 2).join(" | ") };
+}
+
+async function runGeminiPaperRead(
+  text: string,
+  syntax: ReturnType<typeof scoreSyntax>,
+  img: HandwritingImageInput | null,
+  localCv: Record<string, unknown> | null,
+  headerKey: string | null,
+) {
+  const systemPrompt = `You are the cloud analysis engine for Tipo (Mind & Paper Decoder).
+Receive optional handwritten paper image, client-side CV ink metrics (Otsu threshold, Sobel slant, baseline slope, margin drift, peak focus line), and text syntax metrics.
+Rules:
+1) If a handwriting image is attached, transcribe all legible handwritten text accurately into "handwriting_transcription" (preserve line breaks; mark illegible words [?]).
+2) Give a sharp, grounded, intriguing 3-4 sentence "executive_read" tying observable wording + visual ink features (slant, spacing, baseline, cross-outs, peak-focus line) to cognitive tempo, control style, and subtext.
+3) Give 3 specific "aligned_observations" highlighting concrete things visible in the ink or wording.
+4) Never invent unproven demographics as fact. Anchor every point to real observable signals.
+Return ONLY valid JSON:
+{
+  "executive_read": "3-4 crisp grounded sentences.",
+  "handwriting_transcription": "Exact transcription or empty string.",
+  "aligned_observations": [
+    { "title": "3-5 word label", "finding": "Specific grounded observation." }
+  ]
+}`;
+
+  const parts: Array<Record<string, unknown>> = [
+    { text: JSON.stringify({ raw_text: text, stage1_syntax: syntax, local_cv: localCv }) },
+  ];
+  if (img) {
+    parts.push({ inlineData: { mimeType: img.mimeType, data: img.base64 } });
+  }
+
+  const res = await callGeminiJson(systemPrompt, parts, headerKey);
+  if (!res.ok) {
+    return {
+      executive_read: "Cloud AI temporarily cooling down — your client-side Otsu/Sobel CV and syntax anchors remain live.",
+      handwriting_transcription: "",
+      aligned_observations: [],
+      llm_model: "deterministic-fallback",
+      llm_status: res.error,
+    };
+  }
+
   return {
-    executive_read: "Cloud AI temporarily cooling down — your client-side Otsu/Sobel CV and CMTE syntax anchors remain 100% verified.",
-    handwriting_transcription: "",
-    aligned_observations: [],
-    llm_model: "deterministic-fallback",
-    llm_status: `fallback (${errors.slice(0, 2).join(" | ")})`,
+    executive_read: String(res.parsed.executive_read || ""),
+    handwriting_transcription: String(res.parsed.handwriting_transcription || ""),
+    aligned_observations: Array.isArray(res.parsed.aligned_observations) ? res.parsed.aligned_observations : [],
+    llm_model: res.model,
+    llm_status: "live_gemini_ok",
+  };
+}
+
+async function runGeminiDeepReadout(
+  payload: Record<string, unknown>,
+  headerKey: string | null,
+) {
+  const systemPrompt = `You are the paid Pro Deep Readout engine for Tipo (Mind & Paper Decoder).
+You are receiving a user's live measured signals: 6-axis cognitive/motor scores (motor tempo, reflex speed, time accuracy, spatial bias, focus filter, syntax precision), mental load index, ultradian rhythm phase, keystroke burstiness, self-edit rate, decision speed, completed micro-game reveals, and optional handwriting/paper signals.
+Write a genuinely intriguing, razor-sharp, personal UK-English synthesis — NOT generic horoscope fluff. Tie EVERY insight directly to their actual measured numbers and contrasts (e.g., fast reflex vs. slow internal clock, low edit rate vs. sprint bursts, spatial bias vs. focus filter).
+Return ONLY valid JSON matching this exact schema:
+{
+  "archetype_title": "Punchy 3-5 word cognitive operating archetype",
+  "headline_verdict": "2-3 vivid sentences summarizing how their motor rhythm, attention filter, and pacing lock together.",
+  "behavioural_patterns": [
+    { "title": "Short sharp pattern name", "insight": "2 concrete sentences explaining how this exact signal combination shows up in real work, conversations, and problem-solving." },
+    { "title": "Short sharp pattern name", "insight": "2 concrete sentences." },
+    { "title": "Short sharp pattern name", "insight": "2 concrete sentences." }
+  ],
+  "hidden_blind_spots": [
+    { "title": "Specific blind spot or friction trap", "detail": "2 honest sentences on where this wiring can trip them up under pressure or fatigue." },
+    { "title": "Specific blind spot or friction trap", "detail": "2 honest sentences." }
+  ],
+  "peak_rhythm_playbook": "3 crisp sentences covering their best focus window, how to structure sprints vs. recovery, and the one habit that unlocks their highest output.",
+  "bottom_line": "1-2 unforgettable closing sentences telling them what this profile actually means about how they operate."
+}`;
+
+  const parts: Array<Record<string, unknown>> = [
+    { text: JSON.stringify(payload) },
+  ];
+
+  const res = await callGeminiJson(systemPrompt, parts, headerKey);
+  if (!res.ok) {
+    throw new Error(`Deep readout AI failed (${res.error}).`);
+  }
+
+  const p = res.parsed || {};
+  return {
+    llm_model: res.model,
+    llm_status: "live_gemini_ok",
+    readout: {
+      archetype_title: String(p.archetype_title || "High-Signal Operator"),
+      headline_verdict: String(p.headline_verdict || ""),
+      behavioural_patterns: Array.isArray(p.behavioural_patterns) ? p.behavioural_patterns : [],
+      hidden_blind_spots: Array.isArray(p.hidden_blind_spots) ? p.hidden_blind_spots : [],
+      peak_rhythm_playbook: String(p.peak_rhythm_playbook || ""),
+      bottom_line: String(p.bottom_line || ""),
+    },
   };
 }
 
@@ -471,6 +588,29 @@ Deno.serve(async (req: Request) => {
 
     if (body.mode === "create_checkout") {
       return await createTipoCheckout(req, body);
+    }
+
+    if (body.mode === "verify_pass") {
+      return await verifyPassOnly(req, body);
+    }
+
+    if (body.mode === "readout") {
+      const gate = await verifyAccessGate(req, body, true);
+      if (!gate.authorized) {
+        return jsonResponse(req, { error: gate.error, billing_required: gate.status === 402 }, gate.status);
+      }
+      const deep = await runGeminiDeepReadout(body.readoutPayload || {}, req.headers.get("x-gemini-key"));
+      return jsonResponse(req, {
+        meta: {
+          function: "tipo-api",
+          access_mode: gate.mode,
+          credits_remaining: gate.credits_remaining ?? null,
+          llm_model: deep.llm_model,
+          llm_status: deep.llm_status,
+          elapsed_ms: Date.now() - startedAt,
+        },
+        readout: deep.readout,
+      });
     }
 
     const runLlm = body.runLlm !== false;

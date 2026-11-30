@@ -1,4 +1,4 @@
-const CACHE_NAME = "tipo-v2-cache";
+const CACHE_NAME = "tipo-v3-cache";
 const APP_SHELL = [
   "./",
   "./index.html",

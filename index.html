@@ -47,6 +47,7 @@ body {
     linear-gradient(155deg, var(--bg-1) 0%, var(--bg-2) 52%, var(--bg-3) 100%);
   background-attachment: fixed;
   line-height: 1.5;
+  overflow-x: hidden;
 }
 
 .topbar {
@@ -167,6 +168,7 @@ body {
   padding: 20px;
   box-shadow: var(--shadow);
   margin-bottom: 16px;
+  overflow-x: hidden;
 }
 
 .chip {
@@ -237,13 +239,14 @@ textarea:focus, select:focus, input[type="text"]:focus {
   box-shadow: 0 0 0 4px rgba(167, 139, 250, 0.16);
 }
 
-.profile-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 14px; }
+.profile-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
 .dob-grid { display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: 10px; margin-bottom: 14px; }
 .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
 
 @media (max-width: 600px) {
   .form-grid { grid-template-columns: 1fr; }
   .tab-btn { font-size: 12.5px; padding: 7px 2px; }
+  .card { padding: 16px; }
 }
 
 .btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
@@ -268,6 +271,7 @@ textarea:focus, select:focus, input[type="text"]:focus {
 }
 
 .btn:active { transform: scale(0.98); }
+.btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
 .btn-primary {
   background: linear-gradient(135deg, #8b5cf6 0%, #ec4899 100%);
@@ -305,7 +309,6 @@ textarea:focus, select:focus, input[type="text"]:focus {
   box-shadow: 0 8px 20px rgba(245, 158, 11, 0.25);
 }
 
-/* Visually hidden but natively interactive for Android/iOS file pickers */
 .sr-file-input {
   position: absolute;
   width: 1px;
@@ -457,14 +460,108 @@ textarea:focus, select:focus, input[type="text"]:focus {
 
 #paperCanvas { max-width: 100%; height: auto; border-radius: 12px; box-shadow: 0 6px 20px rgba(31, 27, 46, 0.08); display: none; }
 
-.readout-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.readout-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.readout-grid > * { min-width: 0; }
 @media (max-width: 720px) { .readout-grid { grid-template-columns: 1fr; } }
-.radar-wrap { display: grid; place-items: center; padding: 6px 0; }
+.radar-wrap { display: grid; place-items: center; padding: 6px 0; width: 100%; }
+.radar-wrap svg { max-width: 100%; height: auto; }
 
-.stat-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #f1eafc; font-size: 14px; }
+.stat-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #f1eafc;
+  font-size: 14px;
+}
 .stat-row:last-child { border-bottom: none; }
-.stat-label { color: var(--text); font-weight: 500; }
-.stat-val { font-family: var(--font); font-weight: 800; color: #5b21b6; text-align: right; white-space: nowrap; }
+.stat-label { color: var(--muted); font-weight: 600; font-size: 13px; flex: 0 1 auto; }
+.stat-val {
+  font-family: var(--font);
+  font-weight: 800;
+  color: #5b21b6;
+  text-align: right;
+  white-space: normal;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  flex: 1 1 130px;
+}
+
+@media (max-width: 480px) {
+  .stat-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 9px 0;
+  }
+  .stat-val {
+    text-align: left;
+    flex: none;
+    width: 100%;
+    font-size: 14.5px;
+  }
+}
+
+.deep-box {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 14px;
+}
+.deep-hero {
+  background: rgba(255, 255, 255, 0.92);
+  border: 1.5px solid #ddd6fe;
+  border-radius: 18px;
+  padding: 16px;
+}
+.deep-archetype {
+  font-size: 20px;
+  font-weight: 900;
+  color: #3b0764;
+  margin: 4px 0 8px;
+  letter-spacing: -0.02em;
+}
+.deep-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+@media (max-width: 640px) { .deep-grid { grid-template-columns: 1fr; } }
+.deep-item {
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #e9ddff;
+  border-radius: 15px;
+  padding: 14px;
+  font-size: 13.5px;
+}
+.deep-item.blindspot {
+  background: #fff5f7;
+  border-color: #fbcfe8;
+}
+.deep-item h4 {
+  margin: 0 0 5px;
+  font-size: 14px;
+  font-weight: 800;
+  color: #4c1d95;
+}
+.deep-item.blindspot h4 { color: #be185d; }
+.deep-playbook {
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  border-radius: 16px;
+  padding: 14px 16px;
+  font-size: 13.5px;
+}
+.deep-bottomline {
+  background: linear-gradient(135deg, #4c1d95 0%, #7c3aed 100%);
+  color: #ffffff;
+  border-radius: 16px;
+  padding: 15px 16px;
+  font-size: 14px;
+  font-weight: 600;
+}
 
 .hidden { display: none !important; }
 </style>
@@ -676,7 +773,7 @@ textarea:focus, select:focus, input[type="text"]:focus {
 
       <div class="btn-row" style="margin-top:12px;">
         <button id="cloudReadBtn" class="btn btn-gold" type="button" onclick="runCloudPaperRead()">Deep Cloud AI Read</button>
-        <button id="paperPayBtn" class="btn btn-primary hidden" type="button" onclick="startStripeCheckout()">Unlock 50 Cloud Reads — £0.99</button>
+        <button id="paperPayBtn" class="btn btn-primary hidden" type="button" onclick="startStripeCheckout('paper')">Unlock 50 Cloud Reads — £0.99</button>
       </div>
       <div id="cloudStatus" style="font-size:12px; color:var(--muted); margin-top:8px;"></div>
     </div>
@@ -708,21 +805,32 @@ textarea:focus, select:focus, input[type="text"]:focus {
       </div>
     </div>
 
+    <div id="commercialCard" class="card" style="background: linear-gradient(135deg, #fff7ed, #fdf2f8, #f5f3ff);">
+      <div class="profile-head" style="margin-bottom:8px;">
+        <div>
+          <h3 id="proCardTitle" style="margin:0;">Tipo Pro Deep AI Readout</h3>
+          <p id="proCardSub" class="subcopy" style="margin:4px 0 0;">
+            Synthesizes your 6-axis radar, motor tempo, timing accuracy, spatial pull, and handwriting signals into sharp behavioural patterns, hidden blind spots, and a focus playbook.
+          </p>
+        </div>
+        <span id="passStatusChip" class="chip mint hidden"></span>
+      </div>
+
+      <div id="readoutPaywall" class="btn-row" style="margin-top:12px;">
+        <button id="readoutUnlockBtn" class="btn btn-gold" type="button" onclick="startStripeCheckout('readout')">Unlock 50 Cloud Reads — £0.99</button>
+      </div>
+
+      <div id="readoutUnlockedBar" class="btn-row hidden" style="margin-top:12px;">
+        <button id="generateDeepBtn" class="btn btn-primary" type="button" onclick="runDeepCloudReadout()">Generate Deep AI Readout</button>
+      </div>
+      <div id="deepReadoutStatus" style="font-size:12.5px; color:#5b21b6; font-weight:700; margin-top:8px;"></div>
+      <div id="deepReadoutContainer" class="deep-box hidden"></div>
+    </div>
+
     <div class="card">
       <h3>Unlocked Micro-Game &amp; Paper Reveals</h3>
       <div id="readoutReveals" class="unlocked-grid" style="margin-top:12px;">
         <div class="mini-reveal">Complete micro-games or run the Paper Trick to populate your full readout.</div>
-      </div>
-    </div>
-
-    <div id="commercialCard" class="card" style="background: linear-gradient(135deg, #fff7ed, #fdf2f8, #f5f3ff);">
-      <h3>Tipo Pro Cloud Pass (99p)</h3>
-      <p class="subcopy" style="margin-bottom:12px;">
-        All 6 micro-games, instant paper scanning, and your 6-axis radar work right on your device. Unlock 50 Deep Cloud AI handwriting &amp; subtext reads for 99p.
-      </p>
-      <div class="btn-row" style="margin-top:0;">
-        <button class="btn btn-gold" type="button" onclick="startStripeCheckout()">Unlock 50 Cloud Reads — £0.99</button>
-        <span id="passStatusChip" class="chip mint hidden" style="align-self:center;"></span>
       </div>
     </div>
   </section>
@@ -735,6 +843,10 @@ const CONFIG = {
   CHECKOUT_ENDPOINT: "https://qnnnnvlissdqdwmkgrao.supabase.co/functions/v1/tipo-api",
   ENABLE_PAID_GATE: true
 };
+
+const STATE_STORAGE_KEY = "tipo_session_state_v1";
+const SESSION_ID_KEY = "tipo_session_id";
+const CREDITS_KEY = "tipo_credits_remaining";
 
 let deferredInstallPrompt = null;
 const installBtn = document.getElementById("installAppBtn");
@@ -767,7 +879,7 @@ function showInstallToast(msg) {
   installToast.textContent = msg;
   installToast.classList.remove("hidden");
   if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => installToast.classList.add("hidden"), 8000);
+  toastTimer = setTimeout(() => installToast.classList.add("hidden"), 7000);
 }
 
 async function triggerInstallApp() {
@@ -803,6 +915,7 @@ if ("serviceWorker" in navigator) {
   });
 }
 
+const storedCreditsRaw = localStorage.getItem(CREDITS_KEY);
 const state = {
   keys: 0,
   backspaces: 0,
@@ -828,17 +941,172 @@ const state = {
   paperImageBase64: null,
   paperMime: "image/jpeg",
   paperCloud: null,
-  decodeSessionId: new URLSearchParams(location.search).get("session_id") || localStorage.getItem("tipo_session_id") || ""
+  paperRevealSummary: null,
+  deepReadout: null,
+  decodeSessionId: localStorage.getItem(SESSION_ID_KEY) || "",
+  creditsRemaining: storedCreditsRaw !== null && !Number.isNaN(Number(storedCreditsRaw)) ? Number(storedCreditsRaw) : null
 };
 
-if (state.decodeSessionId) {
-  localStorage.setItem("tipo_session_id", state.decodeSessionId);
-  const chip = document.getElementById("passStatusChip");
-  chip.textContent = "Tipo Pro Cloud Pass Active";
-  chip.classList.remove("hidden");
-  if (new URLSearchParams(location.search).get("session_id")) {
-    showInstallToast("Tipo Pro Cloud Pass unlocked! 50 Deep Cloud AI Reads ready in the Paper tab.");
+function hasActivePass() {
+  return Boolean(state.decodeSessionId) && (state.creditsRemaining === null || state.creditsRemaining > 0);
+}
+
+function savePass(sessionId, credits) {
+  if (sessionId) {
+    state.decodeSessionId = sessionId;
+    localStorage.setItem(SESSION_ID_KEY, sessionId);
   }
+  if (typeof credits === "number" && Number.isFinite(credits)) {
+    state.creditsRemaining = Math.max(0, credits);
+    localStorage.setItem(CREDITS_KEY, String(state.creditsRemaining));
+    if (state.creditsRemaining === 0) {
+      state.decodeSessionId = "";
+      localStorage.removeItem(SESSION_ID_KEY);
+    }
+  }
+  updatePassUI();
+}
+
+function saveLocalSession() {
+  try {
+    localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify({
+      keys: state.keys,
+      backspaces: state.backspaces,
+      ikiList: state.ikiList.slice(-80),
+      dropdownTimes: state.dropdownTimes.slice(-20),
+      profile: state.profile,
+      reveals: state.reveals,
+      scores: state.scores,
+      paperCV: state.paperCV,
+      paperRevealSummary: state.paperRevealSummary,
+      deepReadout: state.deepReadout,
+      warmupText: document.getElementById("warmupInput")?.value || ""
+    }));
+  } catch {}
+}
+
+function restoreLocalSession() {
+  try {
+    const raw = localStorage.getItem(STATE_STORAGE_KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    if (typeof saved.keys === "number") state.keys = saved.keys;
+    if (typeof saved.backspaces === "number") state.backspaces = saved.backspaces;
+    if (Array.isArray(saved.ikiList)) state.ikiList = saved.ikiList;
+    if (Array.isArray(saved.dropdownTimes)) state.dropdownTimes = saved.dropdownTimes;
+    if (saved.profile && typeof saved.profile === "object") Object.assign(state.profile, saved.profile);
+    if (saved.reveals && typeof saved.reveals === "object") state.reveals = saved.reveals;
+    if (saved.scores && typeof saved.scores === "object") Object.assign(state.scores, saved.scores);
+    if (saved.paperCV) state.paperCV = saved.paperCV;
+    if (saved.paperRevealSummary) state.paperRevealSummary = saved.paperRevealSummary;
+    if (saved.deepReadout) state.deepReadout = saved.deepReadout;
+    if (typeof saved.warmupText === "string") {
+      const w = document.getElementById("warmupInput");
+      if (w && !w.value) w.value = saved.warmupText;
+    }
+  } catch {}
+}
+
+function updatePassUI() {
+  const active = hasActivePass();
+  const chip = document.getElementById("passStatusChip");
+  const paywall = document.getElementById("readoutPaywall");
+  const unlockedBar = document.getElementById("readoutUnlockedBar");
+  const genBtn = document.getElementById("generateDeepBtn");
+  const paperPayBtn = document.getElementById("paperPayBtn");
+  const cloudBtn = document.getElementById("cloudReadBtn");
+
+  if (active) {
+    const countLabel = typeof state.creditsRemaining === "number"
+      ? `${state.creditsRemaining} Cloud ${state.creditsRemaining === 1 ? "Read" : "Reads"} Left`
+      : "Pro Cloud Pass Active";
+    chip.textContent = countLabel;
+    chip.classList.remove("hidden");
+    paywall.classList.add("hidden");
+    unlockedBar.classList.remove("hidden");
+    genBtn.textContent = state.deepReadout
+      ? `Refresh Deep AI Readout (${typeof state.creditsRemaining === "number" ? state.creditsRemaining + " left" : "1 credit"})`
+      : `Generate Deep AI Readout (${typeof state.creditsRemaining === "number" ? state.creditsRemaining + " left" : "1 credit"})`;
+    if (paperPayBtn) paperPayBtn.classList.add("hidden");
+    if (cloudBtn && typeof state.creditsRemaining === "number") {
+      cloudBtn.textContent = `Deep Cloud AI Read (${state.creditsRemaining} left)`;
+    }
+  } else {
+    chip.classList.add("hidden");
+    paywall.classList.remove("hidden");
+    unlockedBar.classList.add("hidden");
+    if (cloudBtn) cloudBtn.textContent = "Deep Cloud AI Read";
+  }
+
+  renderDeepReadoutUI();
+}
+
+function escapeHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function renderDeepReadoutUI() {
+  const container = document.getElementById("deepReadoutContainer");
+  if (!state.deepReadout) {
+    container.classList.add("hidden");
+    return;
+  }
+  const r = state.deepReadout;
+  const patternsHtml = Array.isArray(r.behavioural_patterns) && r.behavioural_patterns.length
+    ? `
+      <div>
+        <label class="field-label" style="margin-bottom:8px;">Core Behavioural Patterns</label>
+        <div class="deep-grid">
+          ${r.behavioural_patterns.map(item => `
+            <div class="deep-item">
+              <h4>${escapeHtml(item.title)}</h4>
+              <p style="margin:0; color:var(--muted);">${escapeHtml(item.insight)}</p>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+    `
+    : "";
+
+  const blindspotsHtml = Array.isArray(r.hidden_blind_spots) && r.hidden_blind_spots.length
+    ? `
+      <div>
+        <label class="field-label" style="margin-bottom:8px; color:#be185d;">Hidden Blind Spots &amp; Friction Traps</label>
+        <div class="deep-grid">
+          ${r.hidden_blind_spots.map(item => `
+            <div class="deep-item blindspot">
+              <h4>${escapeHtml(item.title)}</h4>
+              <p style="margin:0; color:var(--text);">${escapeHtml(item.detail)}</p>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+    `
+    : "";
+
+  container.innerHTML = `
+    <div class="deep-hero">
+      <div class="reveal-tag" style="margin-bottom:4px;">Pro Deep Synthesis</div>
+      <div class="deep-archetype">${escapeHtml(r.archetype_title)}</div>
+      <p style="margin:0; font-size:14.5px; color:var(--text);">${escapeHtml(r.headline_verdict)}</p>
+    </div>
+    ${patternsHtml}
+    ${blindspotsHtml}
+    ${r.peak_rhythm_playbook ? `
+      <div class="deep-playbook">
+        <label class="field-label" style="color:#047857; margin-bottom:4px;">Your Peak Rhythm Playbook</label>
+        <p style="margin:0; color:#064e3b;">${escapeHtml(r.peak_rhythm_playbook)}</p>
+      </div>
+    ` : ""}
+    ${r.bottom_line ? `
+      <div class="deep-bottomline">${escapeHtml(r.bottom_line)}</div>
+    ` : ""}
+  `;
+  container.classList.remove("hidden");
 }
 
 function round(n, d = 2) { const p = 10 ** d; return Math.round(n * p) / p; }
@@ -996,7 +1264,10 @@ document.addEventListener("beforeinput", (e) => {
   }
 });
 
-document.getElementById("warmupInput").addEventListener("input", () => updateLiveMetricsUI());
+document.getElementById("warmupInput").addEventListener("input", () => {
+  updateLiveMetricsUI();
+  saveLocalSession();
+});
 
 function updateLiveMetricsUI() {
   const avgIki = state.ikiList.length ? Math.round(mean(state.ikiList)) : null;
@@ -1023,6 +1294,23 @@ function updateLiveMetricsUI() {
   for (let y = 2014; y >= 1930; y--) yrSel.add(new Option(y, y));
 })();
 
+restoreLocalSession();
+
+(function applyRestoredProfileToInputs() {
+  const p = state.profile;
+  if (p.day) document.getElementById("dobDay").value = p.day;
+  if (p.month) document.getElementById("dobMonth").value = p.month;
+  if (p.year) document.getElementById("dobYear").value = p.year;
+  if (p.gender) document.getElementById("pGender").value = p.gender;
+  if (p.birthplace) document.getElementById("pBirthplace").value = p.birthplace;
+  if (p.hair) document.getElementById("pHair").value = p.hair;
+  if (p.eyes) document.getElementById("pEyes").value = p.eyes;
+  if (p.heightCm && p.heightCm !== 170) document.getElementById("pHeight").value = String(p.heightCm);
+  if (p.siblings) document.getElementById("pSiblings").value = p.siblings;
+  const done = Object.keys(state.reveals).length;
+  document.getElementById("completedCounter").textContent = `Completed: ${done} / 6`;
+})();
+
 document.querySelectorAll(".profile-select").forEach(sel => {
   sel.addEventListener("change", () => {
     const now = performance.now();
@@ -1033,6 +1321,7 @@ document.querySelectorAll(".profile-select").forEach(sel => {
     state.lastDropdownTime = now;
     pulseWaveform(0.9);
     syncProfile();
+    saveLocalSession();
   });
 });
 
@@ -1066,6 +1355,7 @@ function syncProfile() {
 window.addEventListener("pageshow", () => {
   syncProfile();
   updateLiveMetricsUI();
+  updatePassUI();
 });
 
 function switchTab(name) {
@@ -1073,7 +1363,10 @@ function switchTab(name) {
   document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
   document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === "tab-" + name));
   if (name === "games" && !currentGameId) loadGame(GAME_ORDER[0]);
-  if (name === "readout") renderReadout();
+  if (name === "readout") {
+    renderReadout();
+    updatePassUI();
+  }
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -1143,6 +1436,7 @@ function saveReveal(gameId, data) {
     </div>
   `;
   renderUnlockedGrid();
+  saveLocalSession();
 }
 
 function renderUnlockedGrid() {
@@ -1582,7 +1876,6 @@ function initMicroScribe(stage) {
   }
 }
 
-/* FIXED PHOTO UPLOAD + CAMERA CAPTURE (Android 14/15/16 Chrome, Samsung, iOS safe) */
 function handleHandwritingFileChange(e) {
   const input = e.target;
   const file = input.files && input.files[0];
@@ -1937,6 +2230,7 @@ function processHandwritingImage(img, mime = "image/jpeg", isPhoto = true) {
     lineCount: lineStats.length, peakLine: peak || null
   };
   renderPaperReveal();
+  saveLocalSession();
 }
 
 function renderPaperReveal() {
@@ -1965,11 +2259,16 @@ function renderPaperReveal() {
   const box = document.getElementById("paperRevealBox");
   box.classList.remove("hidden");
 
+  const obsHtml = state.paperCloud && Array.isArray(state.paperCloud.aligned_observations) && state.paperCloud.aligned_observations.length
+    ? `<div style="display:flex; flex-direction:column; gap:6px; margin-top:10px;">${state.paperCloud.aligned_observations.map(o => `<div style="font-size:12.5px;"><strong>${escapeHtml(o.title)}:</strong> ${escapeHtml(o.finding)}</div>`).join("")}</div>`
+    : "";
+
   const cloudBlock = state.paperCloud ? `
     <div class="cloud-note">
       <strong>Deep Cloud AI Read:</strong>
-      <p style="margin:6px 0 4px;">${state.paperCloud.executive_read || ""}</p>
-      ${state.paperCloud.handwriting_transcription ? `<div style="font-size:12px; color:#5b21b6; margin-top:6px;"><strong>Transcribed:</strong> "${state.paperCloud.handwriting_transcription}"</div>` : ""}
+      <p style="margin:6px 0 4px;">${escapeHtml(state.paperCloud.executive_read || "")}</p>
+      ${state.paperCloud.handwriting_transcription ? `<div style="font-size:12px; color:#5b21b6; margin-top:6px;"><strong>Transcribed:</strong> "${escapeHtml(state.paperCloud.handwriting_transcription)}"</div>` : ""}
+      ${obsHtml}
     </div>
   ` : "";
 
@@ -1999,6 +2298,7 @@ function renderPaperReveal() {
       ? state.paperCloud.executive_read
       : `Your handwriting reveals ${slantDesc}, paired with ${slopeDesc} and ${marginDesc}.`
   };
+  saveLocalSession();
 }
 
 document.getElementById("paperText").addEventListener("input", () => {
@@ -2037,6 +2337,7 @@ async function runCloudPaperRead() {
     });
     const data = await res.json();
     if (res.status === 402) {
+      savePass("", 0);
       status.textContent = data.error || "Unlock the 99p Tipo Pro Cloud Pass for 50 Deep Cloud AI reads.";
       const payBtn = document.getElementById("paperPayBtn");
       if (payBtn) payBtn.classList.remove("hidden");
@@ -2047,16 +2348,95 @@ async function runCloudPaperRead() {
     if (data.handwriting_transcription && !text) {
       document.getElementById("paperText").value = data.handwriting_transcription;
     }
-    const rem = data.meta && typeof data.meta.credits_remaining === "number" ? ` (${data.meta.credits_remaining} Cloud Reads left)` : "";
+    if (data.meta && typeof data.meta.credits_remaining === "number") {
+      savePass(state.decodeSessionId, data.meta.credits_remaining);
+    }
+    const rem = typeof state.creditsRemaining === "number" ? ` (${state.creditsRemaining} Cloud Reads left)` : "";
     status.textContent = "Deep Cloud AI Read complete." + rem;
-    const payBtn = document.getElementById("paperPayBtn");
-    if (payBtn) payBtn.classList.add("hidden");
     if (!state.paperCV) {
       state.paperCV = { width: 0, height: 0, otsuThreshold: 0, inkCoverageRatio: 0, slantDeg: 0, meanSlopeDeg: 0, marginDriftPx: 0, lineCount: 0, peakLine: null };
     }
     renderPaperReveal();
   } catch (err) {
     status.textContent = "Cloud read unavailable right now — your instant local paper read stays live.";
+  }
+}
+
+async function runDeepCloudReadout() {
+  if (!hasActivePass()) {
+    startStripeCheckout("readout");
+    return;
+  }
+
+  const btn = document.getElementById("generateDeepBtn");
+  const statusEl = document.getElementById("deepReadoutStatus");
+  btn.disabled = true;
+  btn.textContent = "Synthesizing Deep Readout...";
+  statusEl.textContent = "Reading your 6-axis profile, timing rhythm, and reveals...";
+
+  const brac = computeCfxBrac();
+  const avgIki = state.ikiList.length ? `${Math.round(mean(state.ikiList))} ms` : "Not yet typed";
+  const avgDrop = state.dropdownTimes.length ? `${(mean(state.dropdownTimes) / 1000).toFixed(2)} s` : "Not yet measured";
+  const editRate = state.keys ? `${round((state.backspaces / state.keys) * 100, 1)}%` : "0.0%";
+  const burstLabel = brac.bn === null ? "Not yet measured" : brac.bn > 0.2 ? "Sprint Bursts" : brac.bn < -0.15 ? "Ultra-Steady" : "Balanced Flow";
+  const cycleLabel = brac.bracScale >= 1.05 ? "Peak Focus Window" : brac.bracScale <= 0.95 ? "Recharge Window" : "Steady Cruise";
+
+  try {
+    const headers = { "Content-Type": "application/json" };
+    if (state.decodeSessionId) headers["x-decode-session"] = state.decodeSessionId;
+    const res = await fetch(CONFIG.TIPO_API_ENDPOINT, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        mode: "readout",
+        sessionId: state.decodeSessionId,
+        readoutPayload: {
+          scores: state.scores,
+          liveSignals: {
+            mentalLoadIndex: brac.score,
+            energyCycle: `${cycleLabel} (${brac.phasePct}%)`,
+            thinkingRhythm: burstLabel,
+            typingPace: avgIki,
+            selfEditRate: editRate,
+            decisionSpeed: avgDrop
+          },
+          profile: {
+            gender: state.profile.gender || undefined,
+            siblings: state.profile.siblings || undefined,
+            heightCm: state.profile.heightCm || undefined
+          },
+          gameReveals: Object.values(state.reveals),
+          paperSummary: state.paperRevealSummary || null,
+          paperCv: state.paperCV || null
+        }
+      })
+    });
+    const data = await res.json();
+    if (res.status === 402) {
+      savePass("", 0);
+      statusEl.textContent = data.error || "Unlock the 99p pass to generate your Deep AI Readout.";
+      btn.disabled = false;
+      return;
+    }
+    if (!res.ok || !data.readout) {
+      throw new Error(data.error || `HTTP ${res.status}`);
+    }
+
+    state.deepReadout = data.readout;
+    if (data.meta && typeof data.meta.credits_remaining === "number") {
+      savePass(state.decodeSessionId, data.meta.credits_remaining);
+    } else {
+      updatePassUI();
+    }
+    saveLocalSession();
+    statusEl.textContent = typeof state.creditsRemaining === "number"
+      ? `Deep AI Readout ready (${state.creditsRemaining} Cloud Reads left on your pass).`
+      : "Deep AI Readout ready.";
+  } catch (err) {
+    statusEl.textContent = err instanceof Error ? err.message : "Could not generate deep readout right now.";
+  } finally {
+    btn.disabled = false;
+    updatePassUI();
   }
 }
 
@@ -2170,6 +2550,7 @@ function copyFullReadout() {
     "Tipo — Full Mind & Motor Readout",
     `Mental Load Index: ${brac.score}/100 | Cycle: ${brac.phasePct}%`,
     `6-Axis Scores: Motor ${state.scores.motor}, Reflex ${state.scores.reflex}, Time ${state.scores.time}, Spatial ${state.scores.spatial}, Focus ${state.scores.stroop}, Syntax ${state.scores.syntax}`,
+    ...(state.deepReadout ? [`Archetype: ${state.deepReadout.archetype_title}`, state.deepReadout.headline_verdict, state.deepReadout.bottom_line] : []),
     ...Object.values(state.reveals).map(r => `${r.headline}: ${r.body}`),
     `Try it free: ${window.location.href.split("?")[0]}`
   ];
@@ -2177,28 +2558,101 @@ function copyFullReadout() {
   alert("Readout copied to clipboard!");
 }
 
-async function startStripeCheckout() {
-  const chip = document.getElementById("passStatusChip");
+async function startStripeCheckout(returnTab = "readout") {
+  if (hasActivePass()) {
+    if (returnTab === "readout") {
+      switchTab("readout");
+      runDeepCloudReadout();
+    } else {
+      switchTab("paper");
+      runCloudPaperRead();
+    }
+    return;
+  }
+
+  saveLocalSession();
+  const statusEl = document.getElementById("deepReadoutStatus");
   const cs = document.getElementById("cloudStatus");
   if (cs) cs.textContent = "Opening 99p Checkout...";
-  chip.textContent = "Opening 99p Checkout...";
-  chip.classList.remove("hidden");
+  if (statusEl) statusEl.textContent = "Opening secure 99p checkout...";
+
   try {
     const res = await fetch(CONFIG.CHECKOUT_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mode: "create_checkout", returnUrl: window.location.href.split("?")[0], app: "tipo" })
+      body: JSON.stringify({
+        mode: "create_checkout",
+        returnUrl: window.location.href.split("?")[0],
+        returnTab,
+        app: "tipo"
+      })
     });
     const data = await res.json();
     if (data.url) {
       window.location.href = data.url;
     } else {
-      chip.textContent = data.error || "Checkout unavailable right now.";
+      const msg = data.error || "Checkout unavailable right now.";
+      if (statusEl) statusEl.textContent = msg;
+      if (cs) cs.textContent = msg;
     }
   } catch (err) {
-    chip.textContent = "Checkout error: " + err.message;
+    const msg = "Checkout error: " + err.message;
+    if (statusEl) statusEl.textContent = msg;
+    if (cs) cs.textContent = msg;
   }
 }
+
+async function verifyPassWithServer(sessionId) {
+  if (!sessionId) return false;
+  try {
+    const res = await fetch(CONFIG.TIPO_API_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-decode-session": sessionId },
+      body: JSON.stringify({ mode: "verify_pass", sessionId })
+    });
+    const data = await res.json();
+    if (res.ok && data.authorized) {
+      savePass(sessionId, typeof data.credits_remaining === "number" ? data.credits_remaining : 50);
+      return true;
+    }
+    if (res.ok && data.authorized === false) {
+      savePass("", 0);
+    }
+  } catch {}
+  return false;
+}
+
+(async function initApp() {
+  syncProfile();
+  renderUnlockedGrid();
+  updatePassUI();
+
+  const params = new URLSearchParams(window.location.search);
+  const returnedSessionId = params.get("session_id");
+  const returnedTab = params.get("tab");
+
+  if (returnedSessionId) {
+    window.history.replaceState({}, "", window.location.pathname);
+    savePass(returnedSessionId, 50);
+    const targetTab = returnedTab === "paper" ? "paper" : "readout";
+    switchTab(targetTab);
+    showInstallToast("Tipo Pro Cloud Pass unlocked! 50 Deep Cloud AI Reads ready.");
+    const ok = await verifyPassWithServer(returnedSessionId);
+    if (ok && targetTab === "readout") {
+      runDeepCloudReadout();
+    }
+    return;
+  }
+
+  if (returnedTab === "readout" || returnedTab === "paper") {
+    window.history.replaceState({}, "", window.location.pathname);
+    switchTab(returnedTab);
+  }
+
+  if (state.decodeSessionId) {
+    verifyPassWithServer(state.decodeSessionId);
+  }
+})();
 </script>
 </body>
 </html>
